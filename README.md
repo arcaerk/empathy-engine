@@ -1,4 +1,4 @@
-# The Empathy Engine 🎙️🧠
+# Empathy from Text 🎙️🧠
 
 An emotionally-aware Text-to-Speech (TTS) API that dynamically modulates vocal parameters (rate and volume) based on real-time sentiment analysis and contextual intensity. 
 
