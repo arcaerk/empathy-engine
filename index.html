@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Empathy from text</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f4f4f9; display: flex; justify-content: center; padding-top: 50px; }
+        .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 450px; text-align: center; }
+        textarea { width: 90%; height: 100px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; margin-bottom: 20px; resize: none; }
+        button { background: #007aff; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.2s; margin-bottom: 10px;}
+        button:hover { background: #005bb5; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        
+        .download-btn { background: #34c759; display: none; text-decoration: none; color: white; padding: 12px 24px; border-radius: 8px; font-size: 16px; font-weight: bold; width: 90%; margin: 10px auto 0 auto; transition: 0.2s; }
+        .download-btn:hover { background: #28a745; }
+        
+        audio { width: 100%; margin-top: 20px; outline: none; }
+        .status { margin-top: 15px; font-size: 14px; color: #666; font-weight: 500;}
+
+        /* --- NEW STYLES: The Metrics Dashboard --- */
+        .metrics-grid {
+            display: none; /* Hidden until audio is generated */
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            text-align: left;
+        }
+        .metric-item { font-size: 13px; color: #555; display: flex; flex-direction: column; }
+        .metric-label { text-transform: uppercase; font-size: 11px; color: #888; font-weight: bold; margin-bottom: 4px; }
+        .metric-value { font-size: 16px; font-weight: bold; color: #007aff; }
+        .emotion-badge { background: #007aff; color: white; padding: 2px 8px; border-radius: 12px; font-size: 14px; display: inline-block; width: fit-content; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Empathy From Text</h2>
+        <p style="color: #555; font-size: 14px;">Paste or type text below to dynamically generate emotionally-aware speech.</p>
+        
+        <textarea id="textInput" placeholder="E.g., This is the best news ever!!!"></textarea>
+        <button id="btn" onclick="generate()">Generate Empathic Voice</button>
+        <div id="status" class="status"></div>
+        
+        <div id="metrics" class="metrics-grid">
+            <div class="metric-item">
+                <span class="metric-label">Detected Emotion</span>
+                <span id="outEmotion" class="emotion-badge">-</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Intensity Score (0-1)</span>
+                <span id="outIntensity" class="metric-value">-</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Vocal Rate (Speed)</span>
+                <span id="outRate" class="metric-value">-</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Vocal Volume (0-1)</span>
+                <span id="outVol" class="metric-value">-</span>
+            </div>
+        </div>
+
+        <audio id="player" controls style="display:none;"></audio>
+        <a id="downloadBtn" class="download-btn" download="empathy_engine_output.wav">⬇️ Download Audio File</a>
+    </div>
+
+    <script>
+        async function generate() {
+            const text = document.getElementById('textInput').value;
+            if (!text) { alert("Please enter some text first!"); return; }
+
+            const btn = document.getElementById('btn');
+            const status = document.getElementById('status');
+            const player = document.getElementById('player');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const metricsPanel = document.getElementById('metrics');
+
+            // Reset UI state
+            btn.disabled = true;
+            btn.innerText = "Analyzing Emotion & Generating...";
+            status.innerText = "Processing via VADER and Pyttsx3...";
+            player.style.display = 'none';
+            downloadBtn.style.display = 'none';
+            metricsPanel.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+
+                if (response.ok) {
+                    // --- THE FIX: Read the custom headers sent from Python ---
+                    document.getElementById('outEmotion').innerText = response.headers.get('X-Emotion');
+                    document.getElementById('outIntensity').innerText = response.headers.get('X-Intensity');
+                    document.getElementById('outRate').innerText = response.headers.get('X-Rate') + " WPM";
+                    document.getElementById('outVol').innerText = response.headers.get('X-Volume');
+                    
+                    // Show the metrics panel
+                    metricsPanel.style.display = 'grid';
+
+                    // Process the audio file
+                    const blob = await response.blob();
+                    const audioUrl = URL.createObjectURL(blob);
+                    
+                    player.src = audioUrl;
+                    player.style.display = 'block';
+                    player.play();
+                    
+                    downloadBtn.href = audioUrl;
+                    let safeName = text.substring(0, 15).replace(/[^a-z0-9]/gi, '_').toLowerCase();
+                    downloadBtn.download = `voice_${safeName}.wav`;
+                    downloadBtn.style.display = 'block';
+
+                    status.innerHTML = `<span style="color: #34c759;">✓ Generation Complete!</span>`;
+                } else {
+                    status.innerText = "An error occurred during generation.";
+                }
+            } catch (err) {
+                status.innerText = "Failed to connect to backend.";
+            }
+
+            // Restore UI state
+            btn.disabled = false;
+            btn.innerText = "Generate Empathic Voice";
+        }
+    </script>
+</body>
+</html>
